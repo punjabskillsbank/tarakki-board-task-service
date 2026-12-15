@@ -12,6 +12,7 @@ import com.tarakki.boardtask.exception.OrgServiceUnavailableException;
 import com.tarakki.common.entity.Organization;
 import com.tarakki.common.exceptionHandling.OrganizationNotFoundException;
 import com.tarakki.common.security.CurrentMember;
+import com.tarakki.common.config.MapperConfig;
 import com.tarakki.boardtask.repository.BoardMemberRepository;
 import com.tarakki.boardtask.repository.BoardRepository;
 import com.tarakki.boardtask.repository.OrganizationRepository;

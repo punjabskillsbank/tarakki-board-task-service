@@ -1,7 +1,7 @@
 package com.tarakki.boardtask.config;
 
 import com.tarakki.boardtask.repository.RoleRepository;
-import com.tarakki.boardtask.security.RbacJwtAuthenticationConverter;
+import com.tarakki.common.security.RbacJwtAuthenticationConverter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -42,7 +42,7 @@ public class SecurityConfig {
 
     @Bean
     public RbacJwtAuthenticationConverter rbacJwtAuthenticationConverter(RoleRepository roleRepository) {
-        return new RbacJwtAuthenticationConverter(roleRepository);
+        return new RbacJwtAuthenticationConverter(roleRepository::findWithPermissionsByRoleName);
     }
 
     @Bean

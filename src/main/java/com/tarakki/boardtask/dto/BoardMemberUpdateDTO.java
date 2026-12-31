@@ -15,8 +15,4 @@ import lombok.Setter;
 public class BoardMemberUpdateDTO {
 
     private BoardRole role;
-
-    private Boolean canEdit;
-
-    private Boolean canView;
 }

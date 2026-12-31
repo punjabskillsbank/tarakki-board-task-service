@@ -1,12 +1,10 @@
 package com.tarakki.boardtask.entity;
 
-import com.tarakki.boardtask.enums.BoardRole;
+import com.tarakki.common.entity.Role;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -31,16 +29,9 @@ public class BoardMember {
     @Column(name = "member_id", nullable = false)
     private UUID memberId;
 
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(name = "role", nullable = false, columnDefinition = "board_role")
-    private BoardRole role;
-
-    @Column(name = "can_edit", nullable = false)
-    private boolean canEdit;
-
-    @Column(name = "can_view", nullable = false)
-    private boolean canView;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "board_role_id", nullable = false)
+    private Role role;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false)

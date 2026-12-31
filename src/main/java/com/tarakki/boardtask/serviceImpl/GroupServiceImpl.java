@@ -13,7 +13,6 @@ import com.tarakki.boardtask.exception.PositionAlreadyExistsException;
 import com.tarakki.boardtask.repository.BoardRepository;
 import com.tarakki.boardtask.repository.GroupRepository;
 import com.tarakki.boardtask.service.GroupService;
-import com.tarakki.common.config.MapperConfig;
 import com.tarakki.common.security.CurrentMember;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;

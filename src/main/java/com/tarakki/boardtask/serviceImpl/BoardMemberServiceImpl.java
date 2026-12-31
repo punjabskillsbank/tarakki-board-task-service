@@ -16,7 +16,6 @@ import com.tarakki.boardtask.exception.OrgServiceUnavailableException;
 import com.tarakki.boardtask.repository.BoardMemberRepository;
 import com.tarakki.boardtask.repository.BoardRepository;
 import com.tarakki.boardtask.service.BoardMemberService;
-import com.tarakki.common.config.MapperConfig;
 import com.tarakki.common.dto.OrgMemberDTO;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;

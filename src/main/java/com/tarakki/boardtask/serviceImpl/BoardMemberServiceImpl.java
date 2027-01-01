@@ -22,7 +22,6 @@ import com.tarakki.common.entity.Role;
 import com.tarakki.common.exceptionHandling.RoleNotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
-import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 
@@ -37,7 +36,6 @@ public class BoardMemberServiceImpl implements BoardMemberService {
     private final BoardRepository boardRepository;
     private final RoleRepository roleRepository;
     private final OrgMemberClient orgMemberClient;
-    private final ModelMapper modelMapper;
 
     @Override
     @Transactional
@@ -58,13 +56,11 @@ public class BoardMemberServiceImpl implements BoardMemberService {
 
         BoardRole targetRole = request.getRole() != null ? request.getRole() : BoardRole.BOARD_MEMBER;
 
-        BoardMemberDTO boardMemberDTO = modelMapper.map(request, BoardMemberDTO.class);
-        boardMemberDTO.setBoardId(boardId);
-        boardMemberDTO.setMemberId(memberId);
-        boardMemberDTO.setRole(targetRole);
-
-        BoardMember boardMember = modelMapper.map(boardMemberDTO, BoardMember.class);
-        boardMember.setRole(resolveRole(targetRole));
+        BoardMember boardMember = BoardMember.builder()
+                .boardId(boardId)
+                .memberId(memberId)
+                .role(resolveRole(targetRole))
+                .build();
 
         BoardMember savedBoardMember = boardMemberRepository.save(boardMember);
 
@@ -149,11 +145,16 @@ public class BoardMemberServiceImpl implements BoardMemberService {
     }
 
     private BoardMemberDTO toBoardMemberDTO(BoardMember boardMember) {
-        BoardMemberDTO dto = modelMapper.map(boardMember, BoardMemberDTO.class);
-        if (boardMember.getRole() != null) {
-            dto.setRole(BoardRole.valueOf(boardMember.getRole().getRoleName()));
-        }
-        return dto;
+        return BoardMemberDTO.builder()
+                .boardMemberId(boardMember.getBoardMemberId())
+                .boardId(boardMember.getBoardId())
+                .memberId(boardMember.getMemberId())
+                .role(boardMember.getRole() != null
+                        ? BoardRole.valueOf(boardMember.getRole().getRoleName())
+                        : null)
+                .createdAt(boardMember.getCreatedAt())
+                .updatedAt(boardMember.getUpdatedAt())
+                .build();
     }
 
     private boolean isLastBoardAdmin(BoardMember boardMember) {

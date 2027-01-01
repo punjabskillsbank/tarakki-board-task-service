@@ -29,7 +29,6 @@ public class BoardMemberTestDataFactory {
 
     public static Role createRole(BoardRole role) {
         long id = switch (role) {
-            case PLATFORM_ADMIN -> 1L;
             case BOARD_ADMIN -> 5L;
             case BOARD_MEMBER -> 6L;
             case BOARD_VIEWER -> 7L;

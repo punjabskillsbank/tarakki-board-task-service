@@ -2,14 +2,12 @@ package com.tarakki.boardtask.security;
 
 import com.tarakki.boardtask.client.OrgMemberClient;
 import com.tarakki.boardtask.entity.Board;
-import com.tarakki.boardtask.entity.BoardMember;
 import com.tarakki.boardtask.exception.OrgServiceUnavailableException;
 import com.tarakki.boardtask.repository.BoardMemberRepository;
 import com.tarakki.boardtask.repository.BoardRepository;
 import com.tarakki.boardtask.repository.OrganizationRepository;
 import com.tarakki.boardtask.repository.RoleRepository;
 import com.tarakki.common.dto.UserOrganizationDTO;
-import com.tarakki.common.entity.Role;
 import com.tarakki.common.security.CurrentMember;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -68,8 +66,7 @@ public class BoardAccessEvaluator {
         UUID memberId = CurrentMember.require();
 
         Optional<String> boardRoleName = boardMemberRepository.findByBoardIdAndMemberId(boardId, memberId)
-                .map(BoardMember::getRole)
-                .map(Role::getRoleName);
+                .map(member -> member.getRole() != null ? member.getRole().getRoleName() : null);
 
         if (boardRoleName.filter(roleName -> roleHasPermission(roleName, permissionName)).isPresent()) {
             return true;
@@ -109,14 +106,14 @@ public class BoardAccessEvaluator {
         return myOrganizations.stream()
                 .filter(org -> Objects.equals(orgId, org.getOrgId()))
                 .filter(org -> ACCEPTED_STATUS.equalsIgnoreCase(org.getMemberAccountStatus()))
-                .map(UserOrganizationDTO::getOrgMemberRole)
+                .map(org -> org.getOrgMemberRole())
                 .filter(roleName -> roleName != null && !roleName.isBlank())
                 .findFirst();
     }
 
     private boolean roleHasPermission(String roleName, String permissionName) {
         return roleRepository.findWithPermissionsByRoleName(roleName)
-                .map(Role::getPermissions)
+                .map(role -> role.getPermissions())
                 .map(permissions -> permissions.stream()
                         .anyMatch(permission -> permissionName.equals(permission.getPermissionName())))
                 .orElse(false);

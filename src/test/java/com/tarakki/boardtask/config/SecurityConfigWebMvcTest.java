@@ -1,16 +1,28 @@
 package com.tarakki.boardtask.config;
 
+import com.tarakki.boardtask.client.OrgMemberClient;
 import com.tarakki.boardtask.controller.BoardController;
 import com.tarakki.boardtask.controller.BoardMemberController;
 import com.tarakki.boardtask.controller.GroupController;
 import com.tarakki.boardtask.controller.TaskController;
 import com.tarakki.boardtask.dto.BoardDTO;
+import com.tarakki.boardtask.entity.BoardMember;
+import com.tarakki.boardtask.enums.BoardPermission;
+import com.tarakki.boardtask.enums.BoardRole;
+import com.tarakki.boardtask.repository.BoardMemberRepository;
+import com.tarakki.boardtask.repository.BoardRepository;
+import com.tarakki.boardtask.repository.OrganizationRepository;
+import com.tarakki.boardtask.repository.RoleRepository;
+import com.tarakki.boardtask.security.BoardAccessEvaluator;
 import com.tarakki.boardtask.service.BoardMemberService;
 import com.tarakki.boardtask.service.BoardService;
 import com.tarakki.boardtask.service.GroupService;
 import com.tarakki.boardtask.service.TaskService;
+import com.tarakki.boardtask.util.BoardMemberTestDataFactory;
 import com.tarakki.boardtask.util.BoardTestDataFactory;
 import com.tarakki.boardtask.util.JwtTestDataFactory;
+import com.tarakki.common.entity.Permission;
+import com.tarakki.common.entity.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -29,8 +41,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.UUID;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,7 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({BoardController.class, GroupController.class, TaskController.class, BoardMemberController.class})
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, BoardAccessEvaluator.class})
 @TestPropertySource(properties = {
         "jwt.secret=" + JwtTestDataFactory.SECRET,
         "cors.allowed-origins=" + SecurityConfigWebMvcTest.ALLOWED_ORIGIN
@@ -57,6 +71,7 @@ class SecurityConfigWebMvcTest {
     static final String ALLOWED_ORIGIN = "http://localhost:5173";
 
     private static final String UNAUTHENTICATED_BODY = "Authentication required";
+    private static final String ACCESS_DENIED_BODY = "Access denied";
 
     // The Boot 4 WebMvc slice does not auto-configure Spring Security, so switch it on and
     // put the real filter chain in front of MockMvc explicitly.
@@ -83,6 +98,21 @@ class SecurityConfigWebMvcTest {
     @MockitoBean
     private BoardMemberService boardMemberService;
 
+    @MockitoBean
+    private BoardRepository boardRepository;
+
+    @MockitoBean
+    private BoardMemberRepository boardMemberRepository;
+
+    @MockitoBean
+    private OrganizationRepository organizationRepository;
+
+    @MockitoBean
+    private RoleRepository roleRepository;
+
+    @MockitoBean
+    private OrgMemberClient orgMemberClient;
+
     private MockMvc mockMvc;
     private Long boardId;
     private UUID memberId;
@@ -102,7 +132,24 @@ class SecurityConfigWebMvcTest {
     }
 
     @Test
-    void shouldAllowRequestsAcrossAllApiFamiliesWithValidToken() throws Exception {
+    void shouldAllowRequestsAcrossAllApiFamiliesWithValidTokenAndPermissions() throws Exception {
+        Role boardMemberRole = BoardMemberTestDataFactory.createRole(BoardRole.BOARD_MEMBER);
+        boardMemberRole.setPermissions(Set.of(
+                Permission.builder().permissionName(BoardPermission.Names.CAN_READ_BOARD).build(),
+                Permission.builder().permissionName(BoardPermission.Names.CAN_READ_GROUP).build(),
+                Permission.builder().permissionName(BoardPermission.Names.CAN_READ_TASK).build(),
+                Permission.builder().permissionName(BoardPermission.Names.CAN_LIST_BOARD_MEMBER).build()
+        ));
+        BoardMember membership = BoardMember.builder()
+                .boardId(boardId)
+                .memberId(memberId)
+                .role(boardMemberRole)
+                .build();
+
+        when(boardMemberRepository.findByBoardIdAndMemberId(boardId, memberId))
+                .thenReturn(Optional.of(membership));
+        when(roleRepository.findWithPermissionsByRoleName(BoardRole.BOARD_MEMBER.name()))
+                .thenReturn(Optional.of(boardMemberRole));
         when(boardService.getBoardById(boardId)).thenReturn(board);
         when(groupService.getGroupsByBoardId(boardId)).thenReturn(List.of());
         when(taskService.getTasksByBoardId(boardId)).thenReturn(List.of());
@@ -133,9 +180,31 @@ class SecurityConfigWebMvcTest {
     }
 
     @Test
+    void shouldReturnForbiddenWithAccessDeniedBodyWhenMemberLacksRequiredPermission() throws Exception {
+        when(boardMemberRepository.findByBoardIdAndMemberId(boardId, memberId))
+                .thenReturn(Optional.empty());
+        when(boardRepository.findById(boardId))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(get(protectedUrl)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(JwtTestDataFactory.createValidToken(memberId))))
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(ACCESS_DENIED_BODY));
+
+        verifyNoInteractions(boardService, groupService, taskService, boardMemberService);
+    }
+
+    @Test
     void shouldIgnoreCreatedByInRequestAndLeaveIdentityForTheService() throws Exception {
         BoardDTO request = BoardTestDataFactory.createBoardDTO();
         request.setCreatedBy(UUID.randomUUID());
+        Role orgOwnerRole = BoardMemberTestDataFactory.createRole("ORG_OWNER", 2L);
+        orgOwnerRole.setPermissions(Set.of(
+                Permission.builder().permissionName(BoardPermission.Names.CAN_CREATE_BOARD).build()
+        ));
+
+        when(organizationRepository.existsByOrgIdAndOwnerId(request.getOrgId(), memberId)).thenReturn(true);
+        when(roleRepository.findWithPermissionsByRoleName("ORG_OWNER")).thenReturn(Optional.of(orgOwnerRole));
         when(boardService.createBoard(any())).thenReturn(board);
 
         mockMvc.perform(post("/api/boards")

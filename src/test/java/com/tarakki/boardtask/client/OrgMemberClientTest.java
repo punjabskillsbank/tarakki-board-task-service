@@ -1,6 +1,7 @@
 package com.tarakki.boardtask.client;
 
 import com.tarakki.common.dto.OrgMemberDTO;
+import com.tarakki.common.dto.UserOrganizationDTO;
 import com.tarakki.common.exceptionHandling.OrganizationNotFoundException;
 import com.tarakki.boardtask.util.BoardMemberTestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -196,5 +197,54 @@ public class OrgMemberClientTest {
 
                 assertThrows(RestClientException.class,
                                 () -> orgMemberClient.isMemberInOrganization(orgId, memberId));
+        }
+
+        private void stubMyOrganizationsChain() {
+                doReturn(requestHeadersUriSpec).when(orgServiceRestClient).get();
+                doReturn(requestHeadersSpec).when(requestHeadersUriSpec)
+                                .uri(eq(BoardMemberTestDataFactory.ORG_API_ENDPOINT + "/me"));
+                doReturn(responseSpec).when(requestHeadersSpec).retrieve();
+        }
+
+        private static ParameterizedTypeReference<List<UserOrganizationDTO>> anyUserOrgListType() {
+                return any();
+        }
+
+        @Test
+        void getMyOrganizations_shouldReturnOrganizationsFromOrgService() {
+                UserOrganizationDTO userOrg = UserOrganizationDTO.builder()
+                                .orgId(orgId)
+                                .orgName("Tarakki Org")
+                                .orgMemberId(orgMemberId)
+                                .orgMemberRole("ORG_ADMIN")
+                                .memberAccountStatus("ACCEPTED")
+                                .build();
+                stubMyOrganizationsChain();
+                when(responseSpec.body(anyUserOrgListType())).thenReturn(List.of(userOrg));
+
+                List<UserOrganizationDTO> result = orgMemberClient.getMyOrganizations();
+
+                assertEquals(1, result.size());
+                assertEquals(orgId, result.get(0).getOrgId());
+                assertEquals("ORG_ADMIN", result.get(0).getOrgMemberRole());
+        }
+
+        @Test
+        void getMyOrganizations_shouldReturnEmptyListWhenResponseBodyIsNull() {
+                stubMyOrganizationsChain();
+                when(responseSpec.body(anyUserOrgListType())).thenReturn(null);
+
+                List<UserOrganizationDTO> result = orgMemberClient.getMyOrganizations();
+
+                assertTrue(result.isEmpty());
+        }
+
+        @Test
+        void getMyOrganizations_shouldPropagateRestClientExceptionWhenError() {
+                stubMyOrganizationsChain();
+                when(responseSpec.body(anyUserOrgListType()))
+                                .thenThrow(new RestClientException("500 Internal Server Error"));
+
+                assertThrows(RestClientException.class, () -> orgMemberClient.getMyOrganizations());
         }
 }

@@ -1,6 +1,7 @@
 package com.tarakki.boardtask.client;
 
 import com.tarakki.common.dto.OrgMemberDTO;
+import com.tarakki.common.dto.UserOrganizationDTO;
 import com.tarakki.common.exceptionHandling.OrganizationNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,5 +55,15 @@ public class OrgMemberClient {
                 .body(Boolean.class);
 
         return Boolean.TRUE.equals(exists);
+    }
+
+    public List<UserOrganizationDTO> getMyOrganizations() {
+        List<UserOrganizationDTO> organizations = orgServiceRestClient.get()
+                .uri(orgApiEndpoint + "/me")
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<UserOrganizationDTO>>() {
+                });
+
+        return organizations != null ? organizations : List.of();
     }
 }

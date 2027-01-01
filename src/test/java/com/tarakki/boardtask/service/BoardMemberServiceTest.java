@@ -15,8 +15,11 @@ import com.tarakki.boardtask.exception.OrgMemberNotFoundException;
 import com.tarakki.boardtask.exception.OrgServiceUnavailableException;
 import com.tarakki.boardtask.repository.BoardMemberRepository;
 import com.tarakki.boardtask.repository.BoardRepository;
+import com.tarakki.boardtask.repository.RoleRepository;
 import com.tarakki.common.dto.OrgMemberDTO;
+import com.tarakki.common.entity.Role;
 import com.tarakki.common.exceptionHandling.OrganizationNotFoundException;
+import com.tarakki.common.exceptionHandling.RoleNotFoundException;
 import com.tarakki.boardtask.serviceImpl.BoardMemberServiceImpl;
 import com.tarakki.boardtask.util.BoardMemberTestDataFactory;
 import com.tarakki.boardtask.util.BoardTestDataFactory;
@@ -28,7 +31,6 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.modelmapper.ModelMapper;
 import org.springframework.web.client.RestClientException;
 
 import java.util.List;
@@ -37,7 +39,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,16 +53,16 @@ public class BoardMemberServiceTest {
     private BoardRepository boardRepository;
 
     @Mock
-    private OrgMemberClient orgMemberClient;
+    private RoleRepository roleRepository;
 
     @Mock
-    private ModelMapper modelMapper;
+    private OrgMemberClient orgMemberClient;
 
     @InjectMocks
     private BoardMemberServiceImpl boardMemberService;
 
     @Captor
-    private ArgumentCaptor<BoardMemberDTO> boardMemberDtoCaptor;
+    private ArgumentCaptor<BoardMember> boardMemberCaptor;
 
     private Board board;
     private BoardMember boardMemberEntity;
@@ -106,17 +107,11 @@ public class BoardMemberServiceTest {
         when(boardMemberRepository.existsByBoardIdAndMemberId(boardId, memberId))
                 .thenReturn(false);
 
-        when(modelMapper.map(any(BoardMemberRequestDTO.class), eq(BoardMemberDTO.class)))
-                .thenReturn(BoardMemberTestDataFactory.createBoardMemberDto());
-
-        when(modelMapper.map(any(BoardMemberDTO.class), eq(BoardMember.class)))
-                .thenReturn(boardMemberEntity);
+        when(roleRepository.findByRoleName(BoardRole.BOARD_MEMBER.name()))
+                .thenReturn(Optional.of(BoardMemberTestDataFactory.createRole(BoardRole.BOARD_MEMBER)));
 
         when(boardMemberRepository.save(any(BoardMember.class)))
                 .thenReturn(boardMemberEntity);
-
-        when(modelMapper.map(any(BoardMember.class), eq(BoardMemberDTO.class)))
-                .thenReturn(boardMemberDTO);
 
         BoardMemberDTO result = boardMemberService.addMemberToBoard(boardId, orgMemberId, boardMemberRequestDTO);
 
@@ -128,17 +123,14 @@ public class BoardMemberServiceTest {
         verify(boardRepository).findById(boardId);
         verify(orgMemberClient).findOrgMemberById(orgId, orgMemberId);
         verify(boardMemberRepository).existsByBoardIdAndMemberId(boardId, memberId);
-        verify(modelMapper).map(eq(boardMemberRequestDTO), eq(BoardMemberDTO.class));
-        verify(modelMapper).map(boardMemberDtoCaptor.capture(), eq(BoardMember.class));
-        verify(boardMemberRepository).save(any(BoardMember.class));
-        verify(modelMapper).map(any(BoardMember.class), eq(BoardMemberDTO.class));
+        verify(roleRepository).findByRoleName(BoardRole.BOARD_MEMBER.name());
+        verify(boardMemberRepository).save(boardMemberCaptor.capture());
 
-        BoardMemberDTO mappedBoardMember = boardMemberDtoCaptor.getValue();
-        assertEquals(boardId, mappedBoardMember.getBoardId());
-        assertEquals(memberId, mappedBoardMember.getMemberId());
-        assertEquals(BoardRole.MEMBER, mappedBoardMember.getRole());
-        assertFalse(mappedBoardMember.getCanEdit());
-        assertTrue(mappedBoardMember.getCanView());
+        BoardMember savedEntity = boardMemberCaptor.getValue();
+        assertEquals(boardId, savedEntity.getBoardId());
+        assertEquals(memberId, savedEntity.getMemberId());
+        assertNotNull(savedEntity.getRole());
+        assertEquals(BoardRole.BOARD_MEMBER.name(), savedEntity.getRole().getRoleName());
     }
 
     @Test
@@ -157,7 +149,6 @@ public class BoardMemberServiceTest {
         verify(orgMemberClient, never()).findOrgMemberById(anyLong(), anyLong());
         verify(boardMemberRepository, never()).existsByBoardIdAndMemberId(anyLong(), any(UUID.class));
         verify(boardMemberRepository, never()).save(any(BoardMember.class));
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -180,7 +171,6 @@ public class BoardMemberServiceTest {
         verify(orgMemberClient).findOrgMemberById(orgId, invalidOrgMemberId);
         verify(boardMemberRepository, never()).existsByBoardIdAndMemberId(anyLong(), any(UUID.class));
         verify(boardMemberRepository, never()).save(any(BoardMember.class));
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -202,7 +192,6 @@ public class BoardMemberServiceTest {
         verify(orgMemberClient).findOrgMemberById(orgId, orgMemberId);
         verify(boardMemberRepository, never()).existsByBoardIdAndMemberId(anyLong(), any(UUID.class));
         verify(boardMemberRepository, never()).save(any(BoardMember.class));
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -228,7 +217,6 @@ public class BoardMemberServiceTest {
         verify(orgMemberClient).findOrgMemberById(orgId, orgMemberId);
         verify(boardMemberRepository).existsByBoardIdAndMemberId(boardId, memberId);
         verify(boardMemberRepository, never()).save(any(BoardMember.class));
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -251,7 +239,6 @@ public class BoardMemberServiceTest {
         verify(orgMemberClient).findOrgMemberById(orgId, orgMemberId);
         verify(boardMemberRepository, never()).existsByBoardIdAndMemberId(anyLong(), any(UUID.class));
         verify(boardMemberRepository, never()).save(any(BoardMember.class));
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -262,9 +249,6 @@ public class BoardMemberServiceTest {
         when(boardMemberRepository.findById(boardMemberId))
                 .thenReturn(Optional.of(boardMemberEntity));
 
-        when(modelMapper.map(any(BoardMember.class), eq(BoardMemberDTO.class)))
-                .thenReturn(boardMemberDTO);
-
         BoardMemberDTO result = boardMemberService.getBoardMemberById(boardId, boardMemberId);
 
         assertNotNull(result);
@@ -272,12 +256,9 @@ public class BoardMemberServiceTest {
         assertEquals(boardMemberDTO.getBoardId(), result.getBoardId());
         assertEquals(boardMemberDTO.getMemberId(), result.getMemberId());
         assertEquals(boardMemberDTO.getRole(), result.getRole());
-        assertEquals(boardMemberDTO.getCanEdit(), result.getCanEdit());
-        assertEquals(boardMemberDTO.getCanView(), result.getCanView());
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(boardMemberId);
-        verify(modelMapper).map(boardMemberEntity, BoardMemberDTO.class);
     }
 
     @Test
@@ -293,7 +274,6 @@ public class BoardMemberServiceTest {
 
         verify(boardRepository).findById(invalidBoardId);
         verify(boardMemberRepository, never()).findById(anyLong());
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -312,7 +292,6 @@ public class BoardMemberServiceTest {
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(invalidBoardMemberId);
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -334,7 +313,6 @@ public class BoardMemberServiceTest {
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(boardMemberId);
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -345,9 +323,6 @@ public class BoardMemberServiceTest {
         when(boardMemberRepository.findByBoardId(boardId))
                 .thenReturn(List.of(boardMemberEntity));
 
-        when(modelMapper.map(any(BoardMember.class), eq(BoardMemberDTO.class)))
-                .thenReturn(boardMemberDTO);
-
         List<BoardMemberDTO> result = boardMemberService.getBoardMembersByBoardId(boardId);
 
         assertNotNull(result);
@@ -356,12 +331,9 @@ public class BoardMemberServiceTest {
         assertEquals(boardMemberDTO.getBoardId(), result.get(0).getBoardId());
         assertEquals(boardMemberDTO.getMemberId(), result.get(0).getMemberId());
         assertEquals(boardMemberDTO.getRole(), result.get(0).getRole());
-        assertEquals(boardMemberDTO.getCanEdit(), result.get(0).getCanEdit());
-        assertEquals(boardMemberDTO.getCanView(), result.get(0).getCanView());
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findByBoardId(boardId);
-        verify(modelMapper).map(boardMemberEntity, BoardMemberDTO.class);
     }
 
     @Test
@@ -379,7 +351,6 @@ public class BoardMemberServiceTest {
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findByBoardId(boardId);
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -395,39 +366,50 @@ public class BoardMemberServiceTest {
 
         verify(boardRepository).findById(invalidBoardId);
         verify(boardMemberRepository, never()).findByBoardId(anyLong());
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
     void patchBoardMemberById_shouldUpdateAndReturnBoardMemberWhenExists() {
         BoardMemberUpdateDTO updateDto = BoardMemberTestDataFactory.createBoardMemberUpdateDto();
-        BoardMemberDTO patchedDto = BoardMemberTestDataFactory.createBoardMemberDto();
-        patchedDto.setRole(updateDto.getRole());
-        patchedDto.setCanEdit(updateDto.getCanEdit());
-        patchedDto.setCanView(updateDto.getCanView());
+        Role adminRole = BoardMemberTestDataFactory.createRole(updateDto.getRole());
 
         when(boardRepository.findById(boardId))
                 .thenReturn(Optional.of(board));
         when(boardMemberRepository.findById(boardMemberId))
                 .thenReturn(Optional.of(boardMemberEntity));
-        doNothing().when(modelMapper).map(any(BoardMemberUpdateDTO.class), any(BoardMember.class));
+        when(roleRepository.findByRoleName(updateDto.getRole().name()))
+                .thenReturn(Optional.of(adminRole));
         when(boardMemberRepository.save(any(BoardMember.class)))
                 .thenReturn(boardMemberEntity);
-        when(modelMapper.map(boardMemberEntity, BoardMemberDTO.class))
-                .thenReturn(patchedDto);
 
         BoardMemberDTO result = boardMemberService.patchBoardMemberById(boardId, boardMemberId, updateDto);
 
         assertNotNull(result);
         assertEquals(updateDto.getRole(), result.getRole());
-        assertEquals(updateDto.getCanEdit(), result.getCanEdit());
-        assertEquals(updateDto.getCanView(), result.getCanView());
+        assertEquals(adminRole.getRoleName(), boardMemberEntity.getRole().getRoleName());
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(boardMemberId);
-        verify(modelMapper).map(updateDto, boardMemberEntity);
+        verify(roleRepository).findByRoleName(updateDto.getRole().name());
         verify(boardMemberRepository).save(boardMemberEntity);
-        verify(modelMapper).map(boardMemberEntity, BoardMemberDTO.class);
+    }
+
+    @Test
+    void patchBoardMemberById_shouldThrowRoleNotFoundExceptionWhenRoleDoesNotExist() {
+        BoardMemberUpdateDTO updateDto = BoardMemberTestDataFactory.createBoardMemberUpdateDto();
+
+        when(boardRepository.findById(boardId))
+                .thenReturn(Optional.of(board));
+        when(boardMemberRepository.findById(boardMemberId))
+                .thenReturn(Optional.of(boardMemberEntity));
+        when(roleRepository.findByRoleName(updateDto.getRole().name()))
+                .thenReturn(Optional.empty());
+
+        RoleNotFoundException exception = assertThrows(RoleNotFoundException.class,
+                () -> boardMemberService.patchBoardMemberById(boardId, boardMemberId, updateDto));
+
+        assertEquals("Role not found: " + updateDto.getRole().name(), exception.getMessage());
+        verify(boardMemberRepository, never()).save(any());
     }
 
     @Test
@@ -446,7 +428,6 @@ public class BoardMemberServiceTest {
         verify(boardRepository).findById(invalidBoardId);
         verify(boardMemberRepository, never()).findById(anyLong());
         verify(boardMemberRepository, never()).save(any());
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -467,7 +448,6 @@ public class BoardMemberServiceTest {
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(invalidBoardMemberId);
         verify(boardMemberRepository, never()).save(any());
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -490,7 +470,6 @@ public class BoardMemberServiceTest {
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(boardMemberId);
         verify(boardMemberRepository, never()).save(any());
-        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
@@ -504,7 +483,7 @@ public class BoardMemberServiceTest {
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(boardMemberId);
-        verify(boardMemberRepository, never()).countByBoardIdAndRole(anyLong(), any());
+        verify(boardMemberRepository, never()).countByBoardIdAndRole_RoleName(anyLong(), any());
         verify(boardMemberRepository).delete(boardMemberEntity);
     }
 
@@ -516,14 +495,14 @@ public class BoardMemberServiceTest {
                 .thenReturn(Optional.of(board));
         when(boardMemberRepository.findById(boardMemberId))
                 .thenReturn(Optional.of(boardAdmin));
-        when(boardMemberRepository.countByBoardIdAndRole(boardId, BoardRole.BOARD_ADMIN))
+        when(boardMemberRepository.countByBoardIdAndRole_RoleName(boardId, BoardRole.BOARD_ADMIN.name()))
                 .thenReturn(2L);
 
         boardMemberService.deleteBoardMember(boardId, boardMemberId);
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(boardMemberId);
-        verify(boardMemberRepository).countByBoardIdAndRole(boardId, BoardRole.BOARD_ADMIN);
+        verify(boardMemberRepository).countByBoardIdAndRole_RoleName(boardId, BoardRole.BOARD_ADMIN.name());
         verify(boardMemberRepository).delete(boardAdmin);
     }
 
@@ -535,7 +514,7 @@ public class BoardMemberServiceTest {
                 .thenReturn(Optional.of(board));
         when(boardMemberRepository.findById(boardMemberId))
                 .thenReturn(Optional.of(boardAdmin));
-        when(boardMemberRepository.countByBoardIdAndRole(boardId, BoardRole.BOARD_ADMIN))
+        when(boardMemberRepository.countByBoardIdAndRole_RoleName(boardId, BoardRole.BOARD_ADMIN.name()))
                 .thenReturn(1L);
 
         LastBoardAdminException exception = assertThrows(LastBoardAdminException.class,
@@ -546,7 +525,7 @@ public class BoardMemberServiceTest {
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(boardMemberId);
-        verify(boardMemberRepository).countByBoardIdAndRole(boardId, BoardRole.BOARD_ADMIN);
+        verify(boardMemberRepository).countByBoardIdAndRole_RoleName(boardId, BoardRole.BOARD_ADMIN.name());
         verify(boardMemberRepository, never()).delete(any());
     }
 
@@ -563,7 +542,7 @@ public class BoardMemberServiceTest {
 
         verify(boardRepository).findById(invalidBoardId);
         verify(boardMemberRepository, never()).findById(anyLong());
-        verify(boardMemberRepository, never()).countByBoardIdAndRole(anyLong(), any());
+        verify(boardMemberRepository, never()).countByBoardIdAndRole_RoleName(anyLong(), any());
         verify(boardMemberRepository, never()).delete(any());
     }
 
@@ -582,7 +561,7 @@ public class BoardMemberServiceTest {
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(invalidBoardMemberId);
-        verify(boardMemberRepository, never()).countByBoardIdAndRole(anyLong(), any());
+        verify(boardMemberRepository, never()).countByBoardIdAndRole_RoleName(anyLong(), any());
         verify(boardMemberRepository, never()).delete(any());
     }
 
@@ -604,7 +583,7 @@ public class BoardMemberServiceTest {
 
         verify(boardRepository).findById(boardId);
         verify(boardMemberRepository).findById(boardMemberId);
-        verify(boardMemberRepository, never()).countByBoardIdAndRole(anyLong(), any());
+        verify(boardMemberRepository, never()).countByBoardIdAndRole_RoleName(anyLong(), any());
         verify(boardMemberRepository, never()).delete(any());
     }
 }

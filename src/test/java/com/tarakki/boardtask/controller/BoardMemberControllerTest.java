@@ -94,9 +94,7 @@ public class BoardMemberControllerTest {
                 .andExpect(jsonPath("$.boardMemberId").value(boardMemberDto.getBoardMemberId()))
                 .andExpect(jsonPath("$.boardId").value(boardMemberDto.getBoardId()))
                 .andExpect(jsonPath("$.memberId").value(boardMemberDto.getMemberId().toString()))
-                .andExpect(jsonPath("$.role").value(boardMemberDto.getRole().name()))
-                .andExpect(jsonPath("$.canEdit").value(false))
-                .andExpect(jsonPath("$.canView").value(true));
+                .andExpect(jsonPath("$.role").value(boardMemberDto.getRole().name()));
     }
 
     @Test
@@ -187,30 +185,6 @@ public class BoardMemberControllerTest {
     }
 
     @Test
-    void shouldReturnBadRequestWhenCanEditIsMissing() throws Exception {
-
-        boardMemberRequestDTO.setCanEdit(null);
-
-        mockMvc.perform(post(URL, boardId, orgMemberId)
-                        .with(jwt())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(boardMemberRequestDTO)))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void shouldReturnBadRequestWhenCanViewIsMissing() throws Exception {
-
-        boardMemberRequestDTO.setCanView(null);
-
-        mockMvc.perform(post(URL, boardId, orgMemberId)
-                        .with(jwt())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(boardMemberRequestDTO)))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
     void shouldGetBoardMemberById() throws Exception {
         when(boardMemberService.getBoardMemberById(boardId, boardMemberId))
                 .thenReturn(boardMemberDto);
@@ -221,9 +195,7 @@ public class BoardMemberControllerTest {
                 .andExpect(jsonPath("$.boardMemberId").value(boardMemberDto.getBoardMemberId()))
                 .andExpect(jsonPath("$.boardId").value(boardMemberDto.getBoardId()))
                 .andExpect(jsonPath("$.memberId").value(boardMemberDto.getMemberId().toString()))
-                .andExpect(jsonPath("$.role").value(boardMemberDto.getRole().name()))
-                .andExpect(jsonPath("$.canEdit").value(boardMemberDto.getCanEdit()))
-                .andExpect(jsonPath("$.canView").value(boardMemberDto.getCanView()));
+                .andExpect(jsonPath("$.role").value(boardMemberDto.getRole().name()));
     }
 
     @Test
@@ -255,8 +227,6 @@ public class BoardMemberControllerTest {
         BoardMemberUpdateDTO updateDto = BoardMemberTestDataFactory.createBoardMemberUpdateDto();
         BoardMemberDTO patchedDto = BoardMemberTestDataFactory.createBoardMemberDto();
         patchedDto.setRole(updateDto.getRole());
-        patchedDto.setCanEdit(updateDto.getCanEdit());
-        patchedDto.setCanView(updateDto.getCanView());
 
         when(boardMemberService.patchBoardMemberById(eq(boardId), eq(boardMemberId), any(BoardMemberUpdateDTO.class)))
                 .thenReturn(patchedDto);
@@ -269,9 +239,7 @@ public class BoardMemberControllerTest {
                 .andExpect(jsonPath("$.boardMemberId").value(patchedDto.getBoardMemberId()))
                 .andExpect(jsonPath("$.boardId").value(patchedDto.getBoardId()))
                 .andExpect(jsonPath("$.memberId").value(patchedDto.getMemberId().toString()))
-                .andExpect(jsonPath("$.role").value(updateDto.getRole().name()))
-                .andExpect(jsonPath("$.canEdit").value(updateDto.getCanEdit()))
-                .andExpect(jsonPath("$.canView").value(updateDto.getCanView()));
+                .andExpect(jsonPath("$.role").value(updateDto.getRole().name()));
     }
 
     @Test
@@ -317,9 +285,7 @@ public class BoardMemberControllerTest {
                 .andExpect(jsonPath("$[0].boardMemberId").value(boardMemberDto.getBoardMemberId()))
                 .andExpect(jsonPath("$[0].boardId").value(boardMemberDto.getBoardId()))
                 .andExpect(jsonPath("$[0].memberId").value(boardMemberDto.getMemberId().toString()))
-                .andExpect(jsonPath("$[0].role").value(boardMemberDto.getRole().name()))
-                .andExpect(jsonPath("$[0].canEdit").value(boardMemberDto.getCanEdit()))
-                .andExpect(jsonPath("$[0].canView").value(boardMemberDto.getCanView()));
+                .andExpect(jsonPath("$[0].role").value(boardMemberDto.getRole().name()));
     }
 
 

@@ -29,12 +29,6 @@ public class BoardMemberDTO {
     @NotNull
     private BoardRole role;
 
-    @NotNull
-    private Boolean canEdit;
-
-    @NotNull
-    private Boolean canView;
-
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

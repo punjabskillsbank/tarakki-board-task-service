@@ -1,5 +1,6 @@
 package com.tarakki.boardtask.dto;
 
+import com.tarakki.boardtask.enums.BoardRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -17,10 +18,6 @@ public class BoardMemberRequestDTO {
     @Email(message = "Please enter a valid email address")
     private String email;
 
-    @NotNull(message = "CanEdit must not be empty")
-    private Boolean canEdit;
-
-    @NotNull(message = "CanView must not be empty")
-    private Boolean canView;
+    private BoardRole role;
 
 }

@@ -2,5 +2,6 @@ package com.tarakki.boardtask.enums;
 
 public enum BoardRole {
     BOARD_ADMIN,
-    MEMBER
+    BOARD_MEMBER,
+    BOARD_VIEWER
 }

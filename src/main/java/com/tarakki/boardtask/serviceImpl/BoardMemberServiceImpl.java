@@ -15,11 +15,13 @@ import com.tarakki.boardtask.exception.OrgMemberNotFoundException;
 import com.tarakki.boardtask.exception.OrgServiceUnavailableException;
 import com.tarakki.boardtask.repository.BoardMemberRepository;
 import com.tarakki.boardtask.repository.BoardRepository;
+import com.tarakki.boardtask.repository.RoleRepository;
 import com.tarakki.boardtask.service.BoardMemberService;
 import com.tarakki.common.dto.OrgMemberDTO;
+import com.tarakki.common.entity.Role;
+import com.tarakki.common.exceptionHandling.RoleNotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
-import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 
@@ -32,8 +34,8 @@ public class BoardMemberServiceImpl implements BoardMemberService {
 
     private final BoardMemberRepository boardMemberRepository;
     private final BoardRepository boardRepository;
+    private final RoleRepository roleRepository;
     private final OrgMemberClient orgMemberClient;
-    private final ModelMapper modelMapper;
 
     @Override
     @Transactional
@@ -52,16 +54,17 @@ public class BoardMemberServiceImpl implements BoardMemberService {
             throw new BoardMemberExistsException(memberId, boardId);
         }
 
-        BoardMemberDTO boardMemberDTO = modelMapper.map(request, BoardMemberDTO.class);
-        boardMemberDTO.setBoardId(boardId);
-        boardMemberDTO.setMemberId(memberId);
-        boardMemberDTO.setRole(BoardRole.MEMBER);
+        BoardRole targetRole = request.getRole() != null ? request.getRole() : BoardRole.BOARD_MEMBER;
 
-        BoardMember boardMember = modelMapper.map(boardMemberDTO, BoardMember.class);
+        BoardMember boardMember = BoardMember.builder()
+                .boardId(boardId)
+                .memberId(memberId)
+                .role(resolveRole(targetRole))
+                .build();
 
         BoardMember savedBoardMember = boardMemberRepository.save(boardMember);
 
-        return modelMapper.map(savedBoardMember, BoardMemberDTO.class);
+        return toBoardMemberDTO(savedBoardMember);
     }
 
     @Override
@@ -73,7 +76,7 @@ public class BoardMemberServiceImpl implements BoardMemberService {
                 .filter(member -> member.getBoardId().equals(boardId))
                 .orElseThrow(() -> new BoardMemberNotFoundException(boardMemberId));
 
-        return modelMapper.map(boardMember, BoardMemberDTO.class);
+        return toBoardMemberDTO(boardMember);
     }
 
     @Override
@@ -84,7 +87,7 @@ public class BoardMemberServiceImpl implements BoardMemberService {
         List<BoardMember> boardMembers = boardMemberRepository.findByBoardId(boardId);
 
         return boardMembers.stream()
-                .map(boardMember -> modelMapper.map(boardMember, BoardMemberDTO.class))
+                .map(this::toBoardMemberDTO)
                 .toList();
     }
 
@@ -98,10 +101,12 @@ public class BoardMemberServiceImpl implements BoardMemberService {
                 .filter(member -> member.getBoardId().equals(boardId))
                 .orElseThrow(() -> new BoardMemberNotFoundException(boardMemberId));
 
-        modelMapper.map(boardMemberUpdateDTO, boardMember);
+        if (boardMemberUpdateDTO.getRole() != null) {
+            boardMember.setRole(resolveRole(boardMemberUpdateDTO.getRole()));
+        }
 
         BoardMember updatedBoardMember = boardMemberRepository.save(boardMember);
-        return modelMapper.map(updatedBoardMember, BoardMemberDTO.class);
+        return toBoardMemberDTO(updatedBoardMember);
     }
 
     @Override
@@ -134,8 +139,28 @@ public class BoardMemberServiceImpl implements BoardMemberService {
         return boardMemberRepository.existsByBoardIdAndMemberId(boardId, memberId);
     }
 
+    private Role resolveRole(BoardRole role) {
+        return roleRepository.findByRoleName(role.name())
+                .orElseThrow(() -> new RoleNotFoundException(role.name()));
+    }
+
+    private BoardMemberDTO toBoardMemberDTO(BoardMember boardMember) {
+        return BoardMemberDTO.builder()
+                .boardMemberId(boardMember.getBoardMemberId())
+                .boardId(boardMember.getBoardId())
+                .memberId(boardMember.getMemberId())
+                .role(boardMember.getRole() != null
+                        ? BoardRole.valueOf(boardMember.getRole().getRoleName())
+                        : null)
+                .createdAt(boardMember.getCreatedAt())
+                .updatedAt(boardMember.getUpdatedAt())
+                .build();
+    }
+
     private boolean isLastBoardAdmin(BoardMember boardMember) {
-        return boardMember.getRole() == BoardRole.BOARD_ADMIN
-                && boardMemberRepository.countByBoardIdAndRole(boardMember.getBoardId(), BoardRole.BOARD_ADMIN) <= 1;
+        return boardMember.getRole() != null
+                && BoardRole.BOARD_ADMIN.name().equals(boardMember.getRole().getRoleName())
+                && boardMemberRepository.countByBoardIdAndRole_RoleName(
+                        boardMember.getBoardId(), BoardRole.BOARD_ADMIN.name()) <= 1;
     }
 }

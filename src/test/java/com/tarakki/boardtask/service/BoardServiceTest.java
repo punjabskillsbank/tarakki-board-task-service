@@ -9,9 +9,12 @@ import com.tarakki.boardtask.enums.BoardRole;
 import com.tarakki.boardtask.repository.BoardMemberRepository;
 import com.tarakki.boardtask.repository.BoardRepository;
 import com.tarakki.boardtask.repository.OrganizationRepository;
+import com.tarakki.boardtask.repository.RoleRepository;
 import com.tarakki.boardtask.serviceImpl.BoardServiceImpl;
+import com.tarakki.boardtask.util.BoardMemberTestDataFactory;
 import com.tarakki.boardtask.util.BoardTestDataFactory;
 import com.tarakki.common.entity.Organization;
+import com.tarakki.common.entity.Role;
 import com.tarakki.common.exceptionHandling.OrganizationNotFoundException;
 import org.junit.jupiter.api.AfterEach;
 import com.tarakki.boardtask.exception.BoardNotFoundException;
@@ -49,6 +52,9 @@ class BoardServiceTest {
 
     @Mock
     private BoardMemberRepository boardMemberRepository;
+
+    @Mock
+    private RoleRepository roleRepository;
 
     @Mock
     private OrgMemberClient orgMemberClient;
@@ -90,6 +96,8 @@ class BoardServiceTest {
     @Test
     void shouldCreateBoard() {
 
+        Role boardAdminRole = BoardMemberTestDataFactory.createRole(BoardRole.BOARD_ADMIN);
+
         when(orgMemberClient.isMemberInOrganization(dto.getOrgId(), authenticatedMemberId))
                 .thenReturn(true);
 
@@ -101,6 +109,9 @@ class BoardServiceTest {
 
         when(boardRepository.save(any(Board.class)))
                 .thenReturn(board);
+
+        when(roleRepository.findByRoleName(BoardRole.BOARD_ADMIN.name()))
+                .thenReturn(Optional.of(boardAdminRole));
 
         when(modelMapper.map(any(Board.class), eq(BoardDTO.class)))
                 .thenReturn(dtoWithId);
@@ -126,9 +137,7 @@ class BoardServiceTest {
         BoardMember savedMember = memberCaptor.getValue();
         assertEquals(board.getBoardId(), savedMember.getBoardId());
         assertEquals(organization.getOwnerId(), savedMember.getMemberId());
-        assertEquals(BoardRole.BOARD_ADMIN, savedMember.getRole());
-        assertTrue(savedMember.isCanEdit());
-        assertTrue(savedMember.isCanView());
+        assertEquals(BoardRole.BOARD_ADMIN.name(), savedMember.getRole().getRoleName());
 
         verify(modelMapper).map(any(Board.class), eq(BoardDTO.class));
     }
